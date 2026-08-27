@@ -8,7 +8,7 @@ import serviceRoutes from "./modules/services/service.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import uploadRoutes from "./modules/uploads/upload.routes.js";
 import notificationRoutes from "./modules/notifications/notification.routes.js";
-
+import clientRoutes from "./modules/clients/client.routes.js";
 import { env } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { errorMiddleware } from "./middlewares/error.middleware.js";
@@ -44,6 +44,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/equipment-types", equipmentTypeRoutes);
 app.use("/api/services", serviceRoutes);
+app.use("/api/clients", clientRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/notifications", notificationRoutes);
 

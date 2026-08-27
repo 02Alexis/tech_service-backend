@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import https from "https";
 
 const fieldLabels = {
   ram: "RAM",
@@ -18,12 +19,15 @@ const statusLabels = {
   finalized: "Finalizado",
 };
 
+const categoryLabels = {
+  reception: "Recepción",
+  diagnostic: "Diagnóstico",
+  repair: "Reparación",
+  delivery: "Entrega",
+};
+
 const drawSectionTitle = (doc, title) => {
-  doc
-    .fontSize(13)
-    .fillColor("#1e293b")
-    .font("Helvetica-Bold")
-    .text(title);
+  doc.fontSize(13).fillColor("#1e293b").font("Helvetica-Bold").text(title);
 
   doc
     .moveTo(50, doc.y + 5)
@@ -63,6 +67,24 @@ const dataUriToBuffer = (dataUri) => {
   return Buffer.from(matches[2], "base64");
 };
 
+const imageUrlToBuffer = (url) => {
+  return new Promise((resolve, reject) => {
+    https
+      .get(url, (response) => {
+        const chunks = [];
+
+        response.on("data", (chunk) => chunks.push(chunk));
+
+        response.on("end", () => {
+          resolve(Buffer.concat(chunks));
+        });
+
+        response.on("error", reject);
+      })
+      .on("error", reject);
+  });
+};
+
 export const generateServicePdf = async (service, res) => {
   try {
     if (!service) {
@@ -85,7 +107,7 @@ export const generateServicePdf = async (service, res) => {
      * Buscar quién finalizó la orden.
      */
     const finalizedEvent = service.timeline?.find(
-      (item) => item.status === "finalized"
+      (item) => item.status === "finalized",
     );
 
     const finalizedUser = finalizedEvent?.user;
@@ -100,7 +122,7 @@ export const generateServicePdf = async (service, res) => {
 
     res.setHeader(
       "Content-Disposition",
-      `inline; filename=${service.code}.pdf`
+      `inline; filename=${service.code}.pdf`,
     );
 
     doc.pipe(res);
@@ -150,16 +172,12 @@ export const generateServicePdf = async (service, res) => {
 
     drawField(doc, "Código", service.code);
 
-    drawField(
-      doc,
-      "Estado",
-      statusLabels[service.status] || service.status
-    );
+    drawField(doc, "Estado", statusLabels[service.status] || service.status);
 
     drawField(
       doc,
       "Fecha de ingreso",
-      new Date(service.createdAt).toLocaleDateString("es-CO")
+      new Date(service.createdAt).toLocaleDateString("es-CO"),
     );
 
     drawField(
@@ -167,7 +185,7 @@ export const generateServicePdf = async (service, res) => {
       "Fecha de finalización",
       finalizedEvent?.date
         ? new Date(finalizedEvent.date).toLocaleDateString("es-CO")
-        : "-"
+        : "-",
     );
 
     doc.moveDown();
@@ -180,29 +198,13 @@ export const generateServicePdf = async (service, res) => {
 
     drawSectionTitle(doc, "INFORMACIÓN DEL CLIENTE");
 
-    drawField(
-      doc,
-      "Nombre",
-      service.customer?.name
-    );
+    drawField(doc, "Nombre", service.customer?.name);
 
-    drawField(
-      doc,
-      "Teléfono",
-      service.customer?.phone
-    );
+    drawField(doc, "Teléfono", service.customer?.phone);
 
-    drawField(
-      doc,
-      "Correo",
-      service.customer?.email
-    );
+    drawField(doc, "Correo", service.customer?.email);
 
-    drawField(
-      doc,
-      "Dirección",
-      service.customer?.address
-    );
+    drawField(doc, "Dirección", service.customer?.address);
 
     doc.moveDown();
 
@@ -214,11 +216,7 @@ export const generateServicePdf = async (service, res) => {
 
     drawSectionTitle(doc, "EQUIPO");
 
-    drawField(
-      doc,
-      "Tipo de equipo",
-      service.equipmentType?.name
-    );
+    drawField(doc, "Tipo de equipo", service.equipmentType?.name);
 
     doc.moveDown();
 
@@ -304,22 +302,20 @@ export const generateServicePdf = async (service, res) => {
     drawField(
       doc,
       "Técnico responsable",
-      finalizedUser?.name || "No disponible"
+      finalizedUser?.name || "No disponible",
     );
 
     doc.moveDown(1);
 
     /*
-    * =========================================
-    * FIRMA DEL TÉCNICO
-    * =========================================
-    */
+     * =========================================
+     * FIRMA DEL TÉCNICO
+     * =========================================
+     */
 
     const signatureY = doc.y;
 
-    const signatureBuffer = dataUriToBuffer(
-      finalizedUser?.signature
-    );
+    const signatureBuffer = dataUriToBuffer(finalizedUser?.signature);
 
     // Título
     doc
@@ -340,10 +336,7 @@ export const generateServicePdf = async (service, res) => {
           valign: "center",
         });
       } catch (error) {
-        console.error(
-          "No se pudo cargar la firma:",
-          error.message
-        );
+        console.error("No se pudo cargar la firma:", error.message);
       }
     }
 
@@ -366,8 +359,82 @@ export const generateServicePdf = async (service, res) => {
         {
           width: 195,
           align: "center",
-        }
+        },
       );
+
+    /*
+     * =========================================
+     * EVIDENCIAS FOTOGRÁFICAS
+     * =========================================
+     */
+
+    if (service.images?.length) {
+      doc.addPage();
+
+      drawSectionTitle(doc, "EVIDENCIAS FOTOGRÁFICAS");
+
+      let x = 50;
+      let y = doc.y;
+
+      const imageWidth = 220;
+      const imageHeight = 150;
+      const gap = 20;
+
+      for (let index = 0; index < service.images.length; index++) {
+        const image = service.images[index];
+
+        try {
+          const buffer = await imageUrlToBuffer(image.url);
+
+          doc
+            .font("Helvetica-Bold")
+            .fontSize(10)
+            .fillColor("#2563eb")
+            .text(categoryLabels[image.category] || image.category, x, y);
+
+          doc.image(buffer, x, y + 18, {
+            fit: [imageWidth, imageHeight],
+            align: "center",
+          });
+
+          doc
+            .font("Helvetica")
+            .fontSize(8)
+            .fillColor("#475569")
+            .text(
+              image.description || "Sin descripción",
+              x,
+              y + imageHeight + 24,
+              {
+                width: imageWidth,
+              },
+            );
+        } catch (error) {
+          console.error("Error cargando imagen:", error.message);
+
+          doc
+            .font("Helvetica")
+            .fontSize(9)
+            .fillColor("red")
+            .text("No se pudo cargar la imagen.", x, y + 20);
+        }
+
+        // Dos imágenes por fila
+        if (x === 50) {
+          x = 50 + imageWidth + gap;
+        } else {
+          x = 50;
+          y += imageHeight + 70;
+        }
+
+        // Si ya no cabe otra fila, crear nueva página.
+        if (y + imageHeight + 60 > 720) {
+          doc.addPage();
+          y = 60;
+          x = 50;
+        }
+      }
+    }
 
     /*
      * =========================================
@@ -377,33 +444,21 @@ export const generateServicePdf = async (service, res) => {
 
     const range = doc.bufferedPageRange();
 
-    for (
-      let i = range.start;
-      i < range.start + range.count;
-      i++
-    ) {
+    for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
 
       doc
         .fontSize(8)
         .fillColor("#94a3b8")
-        .text(
-          `Documento generado para la orden ${service.code}`,
-          50,
-          790,
-          {
-            align: "center",
-            width: 495,
-          }
-        );
+        .text(`Documento generado para la orden ${service.code}`, 50, 790, {
+          align: "center",
+          width: 495,
+        });
     }
 
     doc.end();
   } catch (error) {
-    console.error(
-      "ERROR GENERANDO PDF:",
-      error
-    );
+    console.error("ERROR GENERANDO PDF:", error);
 
     /*
      * Es importante no intentar enviar
