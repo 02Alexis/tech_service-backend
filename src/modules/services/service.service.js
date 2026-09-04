@@ -35,11 +35,7 @@ export const getServiceById = async (id) => {
     delivery: 4,
   };
 
-  images.sort(
-    (a, b) =>
-      categoryOrder[a.category] -
-      categoryOrder[b.category]
-  );
+  images.sort((a, b) => categoryOrder[a.category] - categoryOrder[b.category]);
 
   const serviceData = service.toObject();
 
@@ -76,6 +72,10 @@ export const updateStatus = async (serviceId, status, userId) => {
 
   if (!service) {
     throw new Error("Servicio no encontrado");
+  }
+
+  if (status === "finalized" && !service.customer?.signature) {
+    throw new Error("El cliente debe firmar antes de finalizar la orden");
   }
 
   service.status = status;
@@ -344,11 +344,7 @@ export const getServiceByCode = async (code) => {
     delivery: 4,
   };
 
-  images.sort(
-    (a, b) =>
-      categoryOrder[a.category] -
-      categoryOrder[b.category]
-  );
+  images.sort((a, b) => categoryOrder[a.category] - categoryOrder[b.category]);
 
   const serviceData = service.toObject();
 

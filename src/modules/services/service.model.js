@@ -24,7 +24,11 @@ const serviceOrderSchema =
 
         documentType: String,
 
-        documentNumber: String
+        documentNumber: String,
+        signature: {
+          type: String,
+          default: "",
+        },
       },
 
       equipmentType: {

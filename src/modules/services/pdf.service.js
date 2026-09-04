@@ -309,52 +309,100 @@ export const generateServicePdf = async (service, res) => {
 
     /*
      * =========================================
-     * FIRMA DEL TÉCNICO
+     * FIRMAS
      * =========================================
      */
 
     const signatureY = doc.y;
 
-    const signatureBuffer = dataUriToBuffer(finalizedUser?.signature);
+    const customerSignatureBuffer = dataUriToBuffer(
+      service.customer?.signature,
+    );
 
-    // Título
+    const technicianSignatureBuffer = dataUriToBuffer(finalizedUser?.signature);
+
+    /*
+     * =========================================
+     * FIRMA DEL CLIENTE
+     * =========================================
+     */
+
     doc
       .font("Helvetica-Bold")
       .fontSize(11)
       .fillColor("#475569")
-      .text("Firma del técnico", 200, signatureY, {
+      .text("Firma del cliente", 60, signatureY, {
         width: 195,
         align: "center",
       });
 
-    // Firma digital
-    if (signatureBuffer) {
+    if (customerSignatureBuffer) {
       try {
-        doc.image(signatureBuffer, 200, signatureY + 15, {
+        doc.image(customerSignatureBuffer, 60, signatureY + 15, {
           fit: [195, 55],
           align: "center",
           valign: "center",
         });
       } catch (error) {
-        console.error("No se pudo cargar la firma:", error.message);
+        console.error("No se pudo cargar la firma del cliente:", error.message);
       }
     }
 
-    // Línea de firma
     doc
-      .moveTo(200, signatureY + 75)
-      .lineTo(395, signatureY + 75)
+      .moveTo(60, signatureY + 75)
+      .lineTo(255, signatureY + 75)
       .strokeColor("#64748b")
       .stroke();
 
-    // Nombre del técnico
+    doc
+      .font("Helvetica")
+      .fontSize(9)
+      .fillColor("#64748b")
+      .text(service.customer?.name || "Cliente", 60, signatureY + 80, {
+        width: 195,
+        align: "center",
+      });
+
+    /*
+     * =========================================
+     * FIRMA DEL TÉCNICO
+     * =========================================
+     */
+
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(11)
+      .fillColor("#475569")
+      .text("Firma del técnico", 340, signatureY, {
+        width: 195,
+        align: "center",
+      });
+
+    if (technicianSignatureBuffer) {
+      try {
+        doc.image(technicianSignatureBuffer, 340, signatureY + 15, {
+          fit: [195, 55],
+          align: "center",
+          valign: "center",
+        });
+      } catch (error) {
+        console.error("No se pudo cargar la firma del técnico:", error.message);
+      }
+    }
+
+    doc
+      .moveTo(340, signatureY + 75)
+      .lineTo(535, signatureY + 75)
+      .strokeColor("#64748b")
+      .stroke();
+
     doc
       .font("Helvetica")
       .fontSize(9)
       .fillColor("#64748b")
       .text(
         finalizedUser?.name || "Técnico responsable",
-        200,
+        340,
         signatureY + 80,
         {
           width: 195,
